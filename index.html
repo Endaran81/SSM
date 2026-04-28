@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>ScrapTrack — Worker Station</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #111214;
+    --surface: #1c1e22;
+    --card: #23262b;
+    --border: #2e3138;
+    --accent: #f0a500;
+    --accent2: #3ecf8e;
+    --danger: #f05050;
+    --blue: #5b9cf0;
+    --text: #e8e9ea;
+    --muted: #6b7280;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow', sans-serif;
+    --display: 'Bebas Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; overflow-x: hidden; }
+
+  .topbar {
+    background: var(--surface); border-bottom: 3px solid var(--accent);
+    padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 50;
+  }
+  .topbar-title { font-family: var(--display); font-size: 1.6rem; letter-spacing: 2px; color: var(--accent); }
+  .topbar-role { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent2); display: inline-block; animation: blink 2s infinite; }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+  .container { padding: 16px; max-width: 540px; margin: 0 auto; padding-bottom: 50px; }
+
+  .sec-label {
+    font-family: var(--mono); font-size: 0.68rem; letter-spacing: 2px;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sec-label::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+
+  label { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 5px; }
+
+  input, select {
+    width: 100%; background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text); font-family: var(--sans); font-size: 1rem; font-weight: 600;
+    padding: 12px 14px; border-radius: 8px; outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none; appearance: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(240,165,0,0.1); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-group { display: flex; flex-direction: column; }
+
+  #vehicle-no {
+    font-family: var(--display); font-size: 1.4rem; letter-spacing: 4px;
+    text-transform: uppercase; text-align: center; color: var(--blue);
+  }
+
+  /* ===== SCRAP TABLE ===== */
+  .scrap-table-wrap {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden; margin-bottom: 14px;
+  }
+
+  .scrap-table-header {
+    display: grid; grid-template-columns: 1fr 86px 86px;
+    padding: 9px 12px; background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    font-family: var(--mono); font-size: 0.62rem; color: var(--muted);
+    letter-spacing: 1px; text-transform: uppercase; gap: 6px;
+  }
+  .scrap-table-header span:nth-child(2),
+  .scrap-table-header span:nth-child(3) { text-align: center; }
+
+  .scrap-type-row {
+    display: grid; grid-template-columns: 1fr 86px 86px;
+    align-items: center; padding: 7px 10px 7px 12px;
+    border-bottom: 1px solid var(--border); gap: 6px;
+    transition: background 0.15s;
+  }
+  .scrap-type-row:last-child { border-bottom: none; }
+  .scrap-type-row.has-kg {
+    background: rgba(62,207,142,0.06);
+    border-left: 3px solid var(--accent2);
+    padding-left: 9px;
+  }
+
+  .str-name {
+    font-family: var(--sans); font-size: 0.88rem; font-weight: 500;
+    color: var(--muted); line-height: 1.3; transition: color 0.15s;
+  }
+  .scrap-type-row.has-kg .str-name { color: var(--text); font-weight: 700; }
+
+  .str-input {
+    background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--text); font-family: var(--mono); font-size: 0.92rem;
+    font-weight: 700; padding: 8px 4px; border-radius: 6px;
+    outline: none; width: 100%; text-align: center;
+    -webkit-appearance: none; appearance: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .str-input::placeholder { color: var(--border); font-weight: 400; font-size: 0.75rem; }
+  .str-input:focus { border-color: var(--accent); background: rgba(240,165,0,0.04); }
+  .str-input.kg-filled { border-color: var(--accent2); color: var(--accent2); background: rgba(62,207,142,0.06); }
+  .str-input.price-filled { border-color: var(--accent); color: var(--accent); background: rgba(240,165,0,0.06); }
+
+  /* Summary bar */
+  .summary-bar {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px; margin-bottom: 14px;
+    display: flex; justify-content: space-around; align-items: center;
+  }
+  .s-item { text-align: center; }
+  .s-val { font-family: var(--display); font-size: 1.4rem; color: var(--accent); }
+  .s-lbl { font-family: var(--mono); font-size: 0.62rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 1px; }
+
+  /* Send button */
+  .btn-send {
+    width: 100%; padding: 20px; border: none; border-radius: 10px;
+    background: var(--accent); color: #000; font-family: var(--display);
+    font-size: 1.8rem; letter-spacing: 3px; cursor: pointer;
+    transition: all 0.15s; margin-bottom: 10px;
+    box-shadow: 0 4px 20px rgba(240,165,0,0.2);
+  }
+  .btn-send:active { transform: scale(0.98); }
+  .btn-send:disabled { background: var(--border); color: var(--muted); cursor: not-allowed; box-shadow: none; }
+
+  .btn-clear-all {
+    width: 100%; padding: 12px; border: 1px solid var(--border);
+    background: transparent; color: var(--muted); font-family: var(--mono);
+    font-size: 0.78rem; letter-spacing: 1px; cursor: pointer; border-radius: 8px;
+    transition: all 0.15s; margin-bottom: 14px; text-transform: uppercase;
+  }
+  .btn-clear-all:active { border-color: var(--danger); color: var(--danger); }
+
+  .divider { height: 1px; background: var(--border); margin: 18px 0; }
+
+  /* History */
+  .queue-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent2); border-radius: 8px;
+    padding: 12px 14px; margin-bottom: 8px;
+  }
+  .queue-card.invoiced { border-left-color: var(--accent); opacity: 0.65; }
+  .queue-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .q-customer { font-weight: 700; font-size: 1rem; }
+  .q-plate { font-family: var(--display); font-size: 1rem; letter-spacing: 3px; color: var(--blue); margin-left: 10px; }
+  .q-badge { font-family: var(--mono); font-size: 0.65rem; padding: 2px 8px; border-radius: 3px; white-space: nowrap; }
+  .badge-p { background: rgba(62,207,142,0.15); color: var(--accent2); }
+  .badge-i { background: rgba(240,165,0,0.15); color: var(--accent); }
+  .q-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+  .q-tag { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; font-family: var(--mono); font-size: 0.72rem; }
+  .q-foot { font-family: var(--mono); font-size: 0.73rem; color: var(--muted); }
+  .q-foot span { color: var(--accent); }
+
+  .empty-q { text-align: center; padding: 24px; color: var(--muted); font-family: var(--mono); font-size: 0.8rem; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--accent2); color: #000; padding: 12px 24px;
+    border-radius: 8px; font-family: var(--mono); font-size: 0.85rem;
+    font-weight: 700; letter-spacing: 1px; z-index: 999;
+    transition: transform 0.3s ease; white-space: nowrap; pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-title">⚖ Worker Station</div>
+    <div class="topbar-role">Weighing & Entry Terminal</div>
+  </div>
+  <div style="text-align:right;">
+    <span class="status-dot"></span>
+    <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-top:3px;" id="clock">--:--</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- STEP 1: Customer + Vehicle -->
+  <div class="sec-label">① Customer Info</div>
+  <div class="card">
+    <div style="margin-bottom:12px;">
+      <label>Customer Name *</label>
+      <input type="text" id="customer" placeholder="Full name of customer" autocomplete="off" autocapitalize="words" oninput="checkReady()">
+    </div>
+    <div class="two-col">
+      <div class="form-group">
+        <label>Vehicle No. *</label>
+        <input type="text" id="vehicle-no" placeholder="WQR 1234" autocomplete="off" oninput="this.value=this.value.toUpperCase();checkReady()">
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input type="text" id="notes" placeholder="Optional remarks">
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Scrap Type Full Table -->
+  <div class="sec-label">② Scrap Items <span id="item-count-lbl" style="color:var(--accent2);margin-left:4px;font-size:0.7rem;"></span></div>
+
+  <div class="scrap-table-wrap">
+    <div class="scrap-table-header">
+      <span>Scrap Type</span>
+      <span>KG</span>
+      <span>RM/kg <span style="color:var(--accent);font-size:0.55rem;">(opt)</span></span>
+    </div>
+    <div id="scrap-type-rows">
+      <!-- injected by JS -->
+    </div>
+  </div>
+
+  <!-- Summary bar -->
+  <div class="summary-bar" id="summary-bar" style="display:none;">
+    <div class="s-item"><div class="s-val" id="sum-types">0</div><div class="s-lbl">Types</div></div>
+    <div class="s-item" style="width:1px;background:var(--border);height:36px;"></div>
+    <div class="s-item"><div class="s-val" id="sum-kg">0.00</div><div class="s-lbl">Total KG</div></div>
+    <div class="s-item" style="width:1px;background:var(--border);height:36px;"></div>
+    <div class="s-item"><div class="s-val" id="sum-items">0</div><div class="s-lbl">Items</div></div>
+  </div>
+
+  <!-- STEP 3: Send -->
+  <div class="sec-label">③ Submit to Boss</div>
+  <button class="btn-send" id="btn-send" onclick="sendToBoss()" disabled>📤 SEND TO BOSS</button>
+  <button class="btn-clear-all" onclick="clearAll()">✕ CLEAR & START OVER</button>
+
+  <div class="divider"></div>
+
+  <!-- History -->
+  <div class="sec-label">Today's Sent Entries</div>
+  <div id="queue-list"><div class="empty-q">No entries sent yet today</div></div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let bc;
+  try { bc = new BroadcastChannel('scraptrack'); } catch(e){ bc=null; }
+
+  // ===== SCRAP TYPES =====
+  const DEFAULT_SCRAP_TYPES = [
+    'Copper (Tembaga)', 'Aluminium', 'Iron (Besi)', 'Steel (Keluli)',
+    'Brass (Loyang)', 'Stainless Steel', 'Lead (Plumbum)', 'Zinc',
+    'Paper / Cardboard', 'Plastic', 'E-Waste / Electronics',
+    'Car Battery', 'Mixed / Campur', 'Other / Lain-lain'
+  ];
+
+  function getScrapTypes() {
+    try {
+      const s = localStorage.getItem('st_scrap_types');
+      return s ? JSON.parse(s) : DEFAULT_SCRAP_TYPES;
+    } catch(e) { return DEFAULT_SCRAP_TYPES; }
+  }
+
+  // ===== CLOCK =====
+  function tick(){ document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-MY',{hour:'2-digit',minute:'2-digit'}); }
+  setInterval(tick,1000); tick();
+
+  // ===== STORAGE =====
+  function getEntries(){ try{ return JSON.parse(localStorage.getItem('st_entries')||'[]'); }catch(e){ return []; } }
+  function saveEntries(arr){
+    localStorage.setItem('st_entries', JSON.stringify(arr));
+    localStorage.setItem('st_lastupdate', Date.now());
+    if(bc) bc.postMessage({type:'update'});
+  }
+
+  // ===== RENDER SCRAP TABLE =====
+  // Each row: type name | kg input | price/kg input (optional)
+  function renderScrapTable() {
+    const types = getScrapTypes();
+    const rows = document.getElementById('scrap-type-rows');
+    // Preserve existing values if re-rendering
+    const existing = {};
+    rows.querySelectorAll('.scrap-type-row').forEach(row => {
+      const t = row.dataset.type;
+      const kg = row.querySelector('.kg-inp').value;
+      const pr = row.querySelector('.pr-inp').value;
+      if(kg || pr) existing[t] = { kg, pr };
+    });
+
+    rows.innerHTML = types.map(type => {
+      const saved = existing[type] || {};
+      return `
+      <div class="scrap-type-row ${saved.kg?'has-kg':''}" data-type="${type}">
+        <div class="str-name">${type}</div>
+        <input class="str-input kg-inp ${saved.kg?'kg-filled':''}"
+          type="number" min="0" step="0.01" inputmode="decimal"
+          placeholder="0.00" value="${saved.kg||''}"
+          oninput="onKgInput(this)"
+          onfocus="this.select()">
+        <input class="str-input pr-inp ${saved.pr?'price-filled':''}"
+          type="number" min="0" step="0.01" inputmode="decimal"
+          placeholder="—" value="${saved.pr||''}"
+          oninput="onPriceInput(this)"
+          onfocus="this.select()">
+      </div>`;
+    }).join('');
+
+    updateSummary();
+    checkReady();
+  }
+
+  function onKgInput(inp) {
+    const row = inp.closest('.scrap-type-row');
+    const hasVal = parseFloat(inp.value) > 0;
+    inp.classList.toggle('kg-filled', hasVal);
+    row.classList.toggle('has-kg', hasVal);
+    updateSummary();
+    checkReady();
+  }
+
+  function onPriceInput(inp) {
+    const hasVal = parseFloat(inp.value) > 0;
+    inp.classList.toggle('price-filled', hasVal);
+  }
+
+  function updateSummary() {
+    const rows = document.querySelectorAll('.scrap-type-row');
+    let count = 0, totalKg = 0;
+    rows.forEach(row => {
+      const kg = parseFloat(row.querySelector('.kg-inp').value) || 0;
+      if(kg > 0) { count++; totalKg += kg; }
+    });
+    const bar = document.getElementById('summary-bar');
+    const lbl = document.getElementById('item-count-lbl');
+    if(count > 0) {
+      bar.style.display = 'flex';
+      document.getElementById('sum-types').textContent = count;
+      document.getElementById('sum-kg').textContent = totalKg.toFixed(2);
+      document.getElementById('sum-items').textContent = count;
+      lbl.textContent = '(' + count + ' type' + (count>1?'s':'') + ' filled)';
+    } else {
+      bar.style.display = 'none';
+      lbl.textContent = '';
+    }
+  }
+
+  function checkReady() {
+    const c = document.getElementById('customer').value.trim();
+    const v = document.getElementById('vehicle-no').value.trim();
+    const rows = document.querySelectorAll('.scrap-type-row');
+    let hasAnyKg = false;
+    rows.forEach(row => { if(parseFloat(row.querySelector('.kg-inp').value) > 0) hasAnyKg = true; });
+    document.getElementById('btn-send').disabled = !(c && v && hasAnyKg);
+  }
+
+  // ===== SEND TO BOSS =====
+  function sendToBoss() {
+    const customer = document.getElementById('customer').value.trim();
+    const vehicle  = document.getElementById('vehicle-no').value.trim();
+    const notes    = document.getElementById('notes').value.trim();
+
+    if(!customer){ showToast('⚠ Enter customer name!', true); return; }
+    if(!vehicle){  showToast('⚠ Enter vehicle number!', true); return; }
+
+    // Collect only rows with kg > 0
+    const items = [];
+    document.querySelectorAll('.scrap-type-row').forEach(row => {
+      const kg    = parseFloat(row.querySelector('.kg-inp').value) || 0;
+      const price = parseFloat(row.querySelector('.pr-inp').value) || 0;
+      if(kg > 0) items.push({ type: row.dataset.type, kg: +kg.toFixed(3), pricePerKg: price || null });
+    });
+
+    if(!items.length){ showToast('⚠ Fill in at least one KG!', true); return; }
+
+    const totalKg = items.reduce((s,i) => s+i.kg, 0);
+    const entry = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,5),
+      customer, vehicle, notes,
+      items,
+      totalKg: +totalKg.toFixed(3),
+      date: new Date().toISOString().split('T')[0],
+      time: new Date().toLocaleTimeString('en-MY',{hour:'2-digit',minute:'2-digit'}),
+      status: 'pending',
+      invoiceNo: null
+    };
+
+    const entries = getEntries();
+    entries.unshift(entry);
+    saveEntries(entries);
+
+    clearAll(true);
+    showToast('✓ Sent to boss dashboard!');
+    renderQueue();
+  }
+
+  // ===== CLEAR =====
+  function clearAll(silent) {
+    document.getElementById('customer').value = '';
+    document.getElementById('vehicle-no').value = '';
+    document.getElementById('notes').value = '';
+    // Clear all kg/price inputs
+    document.querySelectorAll('.scrap-type-row').forEach(row => {
+      row.querySelector('.kg-inp').value = '';
+      row.querySelector('.pr-inp').value = '';
+      row.querySelector('.kg-inp').classList.remove('kg-filled');
+      row.querySelector('.pr-inp').classList.remove('price-filled');
+      row.classList.remove('has-kg');
+    });
+    document.getElementById('summary-bar').style.display = 'none';
+    document.getElementById('item-count-lbl').textContent = '';
+    document.getElementById('btn-send').disabled = true;
+    if(!silent) showToast('Cleared!');
+  }
+
+  // ===== HISTORY QUEUE =====
+  function renderQueue() {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const entries  = getEntries().filter(e => e.date === todayStr);
+    const el = document.getElementById('queue-list');
+    if(!entries.length){ el.innerHTML = '<div class="empty-q">No entries sent yet today</div>'; return; }
+    el.innerHTML = entries.map(e => {
+      const tags = (e.items||[]).map(i =>
+        `<div class="q-tag">${i.type} · ${i.kg}kg${i.pricePerKg?' · RM'+i.pricePerKg+'/kg':''}</div>`
+      ).join('');
+      const totalKg = e.totalKg || (e.items||[]).reduce((s,i)=>s+i.kg,0);
+      return `<div class="queue-card ${e.status==='invoiced'?'invoiced':''}">
+        <div class="queue-top">
+          <div><span class="q-customer">${e.customer}</span><span class="q-plate">${e.vehicle||''}</span></div>
+          <span class="q-badge ${e.status==='invoiced'?'badge-i':'badge-p'}">${e.status==='invoiced'?'✓ INVOICED':'PENDING'}</span>
+        </div>
+        <div class="q-tags">${tags}</div>
+        <div class="q-foot">Total: <span>${totalKg.toFixed(2)} kg</span> · ${e.time}${e.notes?' · '+e.notes:''}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // ===== TOAST =====
+  function showToast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = isError ? 'var(--danger)' : 'var(--accent2)';
+    t.style.color = isError ? '#fff' : '#000';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  // ===== SYNC =====
+  window.addEventListener('storage', e => {
+    if(e.key==='st_entries'||e.key==='st_lastupdate') renderQueue();
+    if(e.key==='st_scrap_types'||e.key==='st_scrap_types_updated') renderScrapTable();
+  });
+  if(bc) bc.onmessage = (msg) => {
+    renderQueue();
+    if(msg.data && msg.data.type === 'scrap_types_update') renderScrapTable();
+  };
+
+  // ===== INIT =====
+  renderScrapTable();
+  renderQueue();
+  setInterval(renderQueue, 5000);
+  setInterval(renderScrapTable, 8000);
+</script>
+</body>
+</html>

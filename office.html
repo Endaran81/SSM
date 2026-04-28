@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScrapTrack — Boss Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Share+Tech+Mono&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0e10;
+    --surface: #161719;
+    --card: #1e2023;
+    --card2: #242628;
+    --border: #2a2d32;
+    --accent: #f0a500;
+    --accent2: #3ecf8e;
+    --danger: #f05050;
+    --blue: #5b9cf0;
+    --text: #e8e9ea;
+    --muted: #6b7280;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Barlow', sans-serif;
+    --display: 'Bebas Neue', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+  /* Header */
+  header {
+    background: var(--surface); border-bottom: 3px solid var(--accent);
+    padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: var(--display); font-size: 2rem; letter-spacing: 3px; color: var(--accent); }
+  .logo span { color: var(--text); }
+  .header-right { text-align: right; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+  .header-right strong { color: var(--accent2); }
+  .live-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(62,207,142,0.1); border: 1px solid rgba(62,207,142,0.3);
+    border-radius: 20px; padding: 4px 10px; font-family: var(--mono);
+    font-size: 0.7rem; color: var(--accent2); margin-bottom: 4px;
+  }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 1fr 380px; gap: 0; min-height: calc(100vh - 65px); }
+  .main { padding: 20px; overflow-y: auto; }
+  .sidebar { background: var(--surface); border-left: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+
+  /* Stats */
+  .stats-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; margin-bottom: 20px; }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 6px;
+    padding: 14px 16px; position: relative; overflow: hidden;
+  }
+  .stat::after { content:''; position: absolute; top:0; left:0; right:0; height:3px; }
+  .stat.s1::after { background: var(--accent2); }
+  .stat.s2::after { background: var(--accent); }
+  .stat.s3::after { background: var(--danger); }
+  .stat.s4::after { background: var(--blue); }
+  .stat-lbl { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .stat-val { font-family: var(--display); font-size: 1.6rem; letter-spacing: 1px; }
+  .stat.s1 .stat-val { color: var(--accent2); }
+  .stat.s2 .stat-val { color: var(--accent); }
+  .stat.s3 .stat-val { color: var(--danger); }
+  .stat.s4 .stat-val { color: var(--blue); }
+  .stat-sub { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); margin-top: 3px; }
+
+  /* Section headers */
+  .sec-head {
+    font-family: var(--display); font-size: 1.2rem; letter-spacing: 2px; color: var(--accent);
+    margin-bottom: 12px; display: flex; align-items: center; gap: 10px;
+  }
+  .sec-head::after { content:''; flex:1; height:1px; background: var(--border); }
+
+  /* Pending entries */
+  .entry-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent2); border-radius: 6px;
+    padding: 14px 16px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 14px;
+    animation: slideIn 0.35s ease;
+    transition: border-color 0.2s;
+  }
+  .entry-card.invoiced { border-left-color: var(--accent); opacity: 0.6; }
+  @keyframes slideIn { from { opacity:0; transform: translateY(-8px); } to { opacity:1; transform: none; } }
+  .entry-info { flex: 1; min-width: 0; }
+  .entry-customer { font-weight: 700; font-size: 1rem; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-details { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+  .entry-kg { font-family: var(--display); font-size: 1.5rem; color: var(--accent); margin: 0 10px; white-space: nowrap; }
+  .entry-total { font-family: var(--display); font-size: 1.5rem; color: var(--accent2); white-space: nowrap; }
+  .entry-actions { display: flex; flex-direction: column; gap: 6px; margin-left: 10px; }
+  .btn { padding: 8px 14px; border: none; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; transition: all 0.15s; white-space: nowrap; }
+  .btn-invoice { background: var(--accent); color: #000; }
+  .btn-invoice:hover { background: #f5b840; }
+  .btn-del { background: rgba(240,80,80,0.1); color: var(--danger); border: 1px solid rgba(240,80,80,0.2); }
+  .btn-del:hover { background: var(--danger); color: #fff; }
+  .btn-primary { background: var(--accent); color: #000; width: 100%; padding: 12px; font-size: 0.85rem; letter-spacing: 2px; }
+  .btn-primary:hover { background: #f5b840; }
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-blue { background: rgba(91,156,240,0.15); color: var(--blue); border: 1px solid rgba(91,156,240,0.25); }
+  .btn-blue:hover { background: var(--blue); color: #000; }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-family: var(--mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.5px; }
+  .badge-pending { background: rgba(62,207,142,0.15); color: var(--accent2); }
+  .badge-invoiced { background: rgba(240,165,0,0.15); color: var(--accent); }
+
+  /* Filter bar */
+  .filter-bar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+  .filter-bar input[type=date] { background: var(--card); border: 1px solid var(--border); color: var(--text); font-family: var(--mono); font-size: 0.82rem; padding: 8px 10px; border-radius: 5px; outline: none; }
+  .filter-bar input[type=date]:focus { border-color: var(--accent); }
+
+  .empty-state { text-align:center; padding: 40px 20px; color: var(--muted); font-family: var(--mono); font-size: 0.82rem; }
+  .empty-state .ei { font-size: 2.5rem; margin-bottom: 10px; opacity: 0.3; }
+
+  /* Sidebar / Invoice builder */
+  .sidebar-title { font-family: var(--display); font-size: 1.3rem; letter-spacing: 2px; color: var(--accent); margin-bottom: 16px; }
+  .inv-section { margin-bottom: 16px; }
+  .inv-section label { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 5px; }
+  .inv-section input, .inv-section textarea {
+    width: 100%; background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-family: var(--sans); font-size: 0.9rem;
+    padding: 9px 11px; border-radius: 5px; outline: none; transition: border-color 0.2s;
+  }
+  .inv-section input:focus, .inv-section textarea:focus { border-color: var(--accent); }
+  .inv-section textarea { resize: vertical; min-height: 60px; }
+
+  .inv-items { background: var(--card); border: 1px solid var(--border); border-radius: 5px; padding: 12px; margin-bottom: 12px; }
+  .inv-item-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-family: var(--mono); font-size: 0.78rem; }
+  .inv-item-row:last-child { margin-bottom: 0; }
+  .inv-item-name { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inv-item-val { color: var(--accent); white-space: nowrap; }
+  .inv-empty { color: var(--muted); text-align: center; padding: 12px; font-size: 0.78rem; }
+
+  .inv-total-line { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.82rem; padding: 5px 0; color: var(--muted); }
+  .inv-total-line.grand { color: var(--accent2); font-size: 1rem; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; }
+
+  /* Price input line item cards */
+  .price-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  .price-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .price-item-name { font-weight: 700; font-size: 0.88rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price-item-customer { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); margin-bottom: 8px; }
+  .price-item-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; align-items: center; }
+  .price-item-kg { font-family: var(--mono); font-size: 0.8rem; color: var(--accent); }
+  .price-input-wrap { position: relative; }
+  .price-input-wrap span { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); font-family: var(--mono); font-size: 0.75rem; color: var(--muted); pointer-events: none; }
+  .price-input {
+    width: 100%; background: var(--surface); border: 1.5px solid var(--border);
+    color: var(--accent2); font-family: var(--mono); font-size: 0.85rem; font-weight: 700;
+    padding: 7px 8px 7px 22px; border-radius: 5px; outline: none;
+    transition: border-color 0.2s;
+  }
+  .price-input:focus { border-color: var(--accent); }
+  .price-item-total { font-family: var(--mono); font-size: 0.82rem; font-weight: 700; color: var(--accent2); text-align: right; }
+  .price-item-total.zero { color: var(--muted); }
+
+  .settings-toggle { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); cursor: pointer; margin-bottom: 12px; display: inline-flex; align-items: center; gap: 6px; }
+  .settings-toggle:hover { color: var(--accent); }
+
+  .scrap-tag {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 5px; padding: 7px 10px; margin-bottom: 5px;
+    font-family: var(--sans); font-size: 0.88rem;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateX(-4px);} to{opacity:1;transform:none;} }
+  .scrap-tag-name { flex: 1; }
+  .scrap-tag-del {
+    background: none; border: none; color: var(--danger); cursor: pointer;
+    font-size: 1rem; padding: 0 4px; line-height: 1; opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .scrap-tag-del:hover { opacity: 1; }
+
+  /* Modal / Invoice Print */
+  .modal-overlay { display: none; position: fixed; inset:0; background: rgba(0,0,0,0.85); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; color: #111; border-radius: 8px; width: 100%; max-width: 700px; max-height: 90vh; overflow-y: auto; }
+
+  /* Invoice print styles */
+  .inv-print { padding: 40px; font-family: 'Barlow', sans-serif; }
+  .inv-print-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; border-bottom: 3px solid #111; padding-bottom: 20px; }
+  .inv-company-name { font-family: var(--display); font-size: 2rem; letter-spacing: 2px; color: #111; }
+  .inv-company-details { font-size: 0.8rem; color: #555; margin-top: 4px; line-height: 1.5; }
+  .inv-number-block { text-align: right; }
+  .inv-number-block .inv-num { font-family: var(--display); font-size: 2.5rem; color: #111; letter-spacing: 2px; }
+  .inv-number-block .inv-date { font-size: 0.8rem; color: #555; margin-top: 4px; }
+  .inv-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
+  .inv-party h4 { font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: #888; margin-bottom: 8px; }
+  .inv-party p { font-size: 0.9rem; color: #111; line-height: 1.6; }
+  .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+  .inv-table th { background: #111; color: #fff; padding: 10px 14px; text-align: left; font-size: 0.75rem; letter-spacing: 1px; text-transform: uppercase; }
+  .inv-table td { padding: 10px 14px; border-bottom: 1px solid #e5e7eb; font-size: 0.88rem; color: #111; }
+  .inv-table tr:last-child td { border-bottom: none; }
+  .inv-table tr:nth-child(even) td { background: #f9fafb; }
+  .inv-totals { max-width: 280px; margin-left: auto; }
+  .inv-total-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 0.88rem; border-bottom: 1px solid #e5e7eb; }
+  .inv-total-row.grand-total { font-size: 1.1rem; font-weight: 700; border-bottom: 3px double #111; border-top: 2px solid #111; padding: 10px 0; margin-top: 4px; }
+  .inv-footer { margin-top: 30px; border-top: 1px solid #e5e7eb; padding-top: 20px; font-size: 0.78rem; color: #888; }
+  .inv-sig { margin-top: 50px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
+  .inv-sig-line { border-top: 1px solid #111; padding-top: 8px; font-size: 0.75rem; color: #555; text-align: center; }
+  .stamp-area { width: 90px; height: 90px; border: 2px dashed #ccc; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; color: #bbb; margin: 20px auto 0; text-align: center; }
+
+  .modal-actions { padding: 16px 40px; background: #f3f4f6; border-top: 1px solid #e5e7eb; display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-actions button { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 0.8rem; letter-spacing: 1px; font-weight: 700; }
+  .btn-print-act { background: #111; color: #fff; }
+  .btn-close-modal { background: #e5e7eb; color: #555; }
+
+  /* Settings panel */
+  .settings-panel { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-bottom: 14px; }
+  .settings-panel label { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; display: block; margin-bottom: 4px; margin-top: 10px; }
+  .settings-panel label:first-child { margin-top: 0; }
+  .settings-panel input, .settings-panel textarea { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); font-family: var(--sans); font-size: 0.85rem; padding: 8px 10px; border-radius: 4px; outline: none; }
+  .settings-panel input:focus, .settings-panel textarea:focus { border-color: var(--accent); }
+  .settings-panel textarea { resize: vertical; min-height: 50px; }
+
+  @media(max-width:900px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { border-left: none; border-top: 1px solid var(--border); }
+    .stats-grid { grid-template-columns: repeat(2,1fr); }
+  }
+
+  /* Main panel tabs */
+  .main-tabs {
+    display: flex; gap: 0; margin-bottom: 14px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px; overflow: hidden;
+  }
+  .main-tab {
+    flex: 1; text-align: center; padding: 9px 8px;
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--muted); cursor: pointer;
+    border-radius: 6px; transition: all 0.15s;
+  }
+  .main-tab.active { background: var(--card); color: var(--accent); font-weight: 700; }
+  .main-tab:hover:not(.active) { color: var(--text); }
+
+  /* Cash log items */
+  .cash-item {
+    background: var(--card); border: 1px solid var(--border);
+    border-left: 4px solid var(--accent2); border-radius: 6px;
+    padding: 11px 14px; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+    animation: slideIn 0.25s ease;
+  }
+  .cash-item-left { flex: 1; }
+  .cash-item-amt { font-family: var(--display); font-size: 1.4rem; color: var(--accent2); }
+  .cash-item-meta { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .cash-item-del { background: rgba(240,80,80,0.1); border: 1px solid rgba(240,80,80,0.2); color: var(--danger); border-radius: 5px; padding: 5px 9px; cursor: pointer; font-size: 0.9rem; transition: all 0.15s; }
+  .cash-item-del:hover { background: var(--danger); color: #fff; }
+
+  /* Report styles */
+  .rpt-section { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+  .rpt-title { font-family: var(--display); font-size: 1.1rem; letter-spacing: 2px; color: var(--accent); margin-bottom: 12px; }
+  .rpt-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 0.82rem; }
+  .rpt-row:last-child { border-bottom: none; }
+  .rpt-key { color: var(--muted); }
+  .rpt-val { font-weight: 700; }
+  .rpt-val.green { color: var(--accent2); }
+  .rpt-val.yellow { color: var(--accent); }
+  .rpt-val.blue { color: var(--blue); }
+  .rpt-val.red { color: var(--danger); }
+  .rpt-bar-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 0.78rem; }
+  .rpt-bar-row:last-child { border-bottom: none; }
+  .rpt-bar-name { min-width: 130px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rpt-bar-track { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .rpt-bar-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s ease; }
+  .rpt-bar-kg { color: var(--accent); min-width: 60px; text-align: right; }
+
+  @media print {
+    /* When printing invoice modal */
+    body.printing-invoice .modal-overlay { display: flex !important; position: static; background: none; padding: 0; }
+    body.printing-invoice .modal { max-height: none; max-width: 100%; box-shadow: none; border-radius: 0; }
+    body.printing-invoice .modal-actions { display: none !important; }
+    body.printing-invoice header,
+    body.printing-invoice .layout { display: none !important; }
+
+    /* When printing report */
+    body.printing-report header { display: none !important; }
+    body.printing-report .sidebar { display: none !important; }
+    body.printing-report .layout { display: block !important; grid-template-columns: 1fr !important; }
+    body.printing-report .main-tabs { display: none !important; }
+    body.printing-report .filter-bar { display: none !important; }
+    body.printing-report #panel-entries,
+    body.printing-report #panel-cashin,
+    body.printing-report #panel-expense { display: none !important; }
+    body.printing-report #panel-report { display: block !important; }
+    body.printing-report .stats-grid { display: none !important; }
+    body.printing-report .modal-overlay { display: none !important; }
+
+    /* Shared print styles */
+    .rpt-section { break-inside: avoid; border: 1px solid #ccc !important; background: #fff !important; color: #111 !important; }
+    .rpt-title { color: #111 !important; }
+    .rpt-key { color: #555 !important; }
+    .rpt-val { color: #111 !important; }
+    .rpt-val.green { color: #16a34a !important; }
+    .rpt-val.red { color: #dc2626 !important; }
+    .rpt-val.yellow { color: #d97706 !important; }
+    .rpt-val.blue { color: #2563eb !important; }
+    .rpt-bar-fill { background: #d97706 !important; }
+    .rpt-bar-name, .rpt-bar-kg { color: #111 !important; }
+    .rpt-row { border-bottom-color: #e5e7eb !important; }
+    body { background: #fff !important; color: #111 !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Scrap<span>Track</span></div>
+    <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;">BOSS DASHBOARD</div>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><span class="live-dot"></span> LIVE SYNC</div>
+    <div id="hclock">--:--:--</div>
+    <div id="hdate" style="margin-top:2px;"></div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- MAIN PANEL -->
+  <div class="main">
+    <!-- Stats -->
+    <div class="stats-grid" style="grid-template-columns:repeat(5,1fr);">
+      <div class="stat s1"><div class="stat-lbl">Total Kg Today</div><div class="stat-val" id="s-kg">0</div><div class="stat-sub" id="s-entries-sub">0 entries</div></div>
+      <div class="stat s2"><div class="stat-lbl">Cash Pumped In</div><div class="stat-val" id="s-cashin">RM 0</div><div class="stat-sub" id="s-cashin-sub">0 times</div></div>
+      <div class="stat s3"><div class="stat-lbl">Invoiced Total</div><div class="stat-val" id="s-invoiced-amt">RM 0</div><div class="stat-sub" id="s-invoiced-sub">0 invoices</div></div>
+      <div class="stat" style="position:relative;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:6px;padding:14px 16px;"><div style="position:absolute;top:0;left:0;right:0;height:3px;background:var(--danger);"></div><div class="stat-lbl">Expenses</div><div class="stat-val" id="s-expenses" style="color:var(--danger);">RM 0</div><div class="stat-sub" id="s-expenses-sub">0 items</div></div>
+      <div class="stat s4"><div class="stat-lbl">Cash Balance</div><div class="stat-val" id="s-balance">RM 0</div><div class="stat-sub" id="s-balance-sub">remaining</div></div>
+    </div>
+
+    <!-- Main Tabs -->
+    <div class="main-tabs">
+      <div class="main-tab active" id="tab-entries" onclick="switchTab('entries')">📥 Entries</div>
+      <div class="main-tab" id="tab-cashin" onclick="switchTab('cashin')">💰 Money In</div>
+      <div class="main-tab" id="tab-expense" onclick="switchTab('expense')">💸 Expenses</div>
+      <div class="main-tab" id="tab-report" onclick="switchTab('report')">📋 Report</div>
+    </div>
+
+    <!-- Filter bar (shared) -->
+    <div class="filter-bar">
+      <input type="date" id="filter-date" onchange="render()">
+      <button class="btn btn-ghost" onclick="setToday()">Today</button>
+      <button class="btn btn-blue" onclick="render()">🔄 Refresh</button>
+      <span style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-left:auto;" id="last-update">—</span>
+    </div>
+
+    <!-- TAB: ENTRIES -->
+    <div id="panel-entries">
+      <div class="sec-head">Incoming Entries <span id="pending-count" style="font-size:0.9rem;color:var(--accent2);"></span></div>
+      <div id="entries-list">
+        <div class="empty-state"><div class="ei">⚖️</div>Waiting for worker entries...</div>
+      </div>
+    </div>
+
+    <!-- TAB: MONEY IN -->
+    <div id="panel-cashin" style="display:none;">
+      <div class="sec-head">Log Cash Pumped In</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+          <div>
+            <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;">Amount (RM) *</div>
+            <input type="number" id="ci-amount" placeholder="e.g. 500.00" min="0" step="0.01" inputmode="decimal"
+              style="background:var(--surface);border:1.5px solid var(--border);color:var(--accent2);font-family:var(--display);font-size:1.5rem;letter-spacing:1px;padding:10px 12px;border-radius:7px;outline:none;width:100%;-webkit-appearance:none;"
+              onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+          </div>
+          <div>
+            <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;">Note (optional)</div>
+            <input type="text" id="ci-note" placeholder="e.g. Morning float"
+              style="background:var(--surface);border:1.5px solid var(--border);color:var(--text);font-family:var(--sans);font-size:0.95rem;padding:10px 12px;border-radius:7px;outline:none;width:100%;"
+              onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"
+              onkeydown="if(event.key==='Enter') logCashIn()">
+          </div>
+        </div>
+        <button onclick="logCashIn()" style="width:100%;padding:13px;border:none;border-radius:7px;background:var(--accent2);color:#000;font-family:var(--display);font-size:1.3rem;letter-spacing:2px;cursor:pointer;">
+          + LOG CASH IN
+        </button>
+      </div>
+
+      <div class="sec-head">Cash Log</div>
+      <div id="cash-log-list">
+        <div class="empty-state"><div class="ei">💰</div>No cash logged yet today</div>
+      </div>
+    </div>
+
+    <!-- TAB: EXPENSES -->
+    <div id="panel-expense" style="display:none;">
+      <div class="sec-head">Record Expense</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;">
+          <div>
+            <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;">Category</div>
+            <select id="exp-category" style="width:100%;background:var(--surface);border:1.5px solid var(--border);color:var(--text);font-family:var(--sans);font-size:0.88rem;font-weight:600;padding:10px 12px;border-radius:7px;outline:none;-webkit-appearance:none;appearance:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+              <option>Transport / Fuel</option>
+              <option>Staff Wages</option>
+              <option>Rent</option>
+              <option>Equipment Repair</option>
+              <option>Utilities (Electric/Water)</option>
+              <option>Tools / Supplies</option>
+              <option>Vehicle Maintenance</option>
+              <option>Commission</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;">Description</div>
+            <input type="text" id="exp-desc" placeholder="e.g. Diesel for lorry"
+              style="width:100%;background:var(--surface);border:1.5px solid var(--border);color:var(--text);font-family:var(--sans);font-size:0.88rem;padding:10px 12px;border-radius:7px;outline:none;"
+              onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"
+              onkeydown="if(event.key==='Enter') addExpense()">
+          </div>
+          <div>
+            <div style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:5px;">Amount (RM)</div>
+            <input type="number" id="exp-amount" placeholder="e.g. 150.00" min="0" step="0.01" inputmode="decimal"
+              style="width:100%;background:var(--surface);border:1.5px solid var(--border);color:var(--danger);font-family:var(--mono);font-size:0.95rem;font-weight:700;padding:10px 12px;border-radius:7px;outline:none;-webkit-appearance:none;"
+              onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"
+              onkeydown="if(event.key==='Enter') addExpense()">
+          </div>
+          <div>
+            <button onclick="addExpense()" style="padding:10px 18px;border:none;border-radius:7px;background:var(--danger);color:#fff;font-family:var(--display);font-size:1rem;letter-spacing:2px;cursor:pointer;white-space:nowrap;">+ ADD</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-head">Expense History</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+        <div style="display:grid;grid-template-columns:90px 1fr 1fr 100px 48px;padding:9px 14px;background:var(--surface);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:0.62rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;gap:8px;">
+          <span>Date</span><span>Category</span><span>Description</span><span style="text-align:right;">Amount (RM)</span><span style="text-align:center;">Del</span>
+        </div>
+        <div id="exp-list">
+          <div class="empty-state"><div class="ei">💸</div>No expenses recorded yet</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px;">
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:8px 16px;font-family:var(--mono);font-size:0.82rem;color:var(--muted);">
+          Total: <span id="exp-total" style="color:var(--danger);font-weight:700;">RM 0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB: REPORT -->
+    <div id="panel-report" style="display:none;">
+      <div id="report-body">
+        <div class="empty-state"><div class="ei">📋</div>Select a date above to view report</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-title">📄 Invoice Builder</div>
+
+    <!-- Company Settings -->
+    <div class="settings-toggle" onclick="toggleSettings()">⚙ Company Settings <span id="settings-arrow">▼</span></div>
+    <div class="settings-panel" id="settings-panel" style="display:none;">
+      <label>Company Name</label>
+      <input type="text" id="co-name" placeholder="e.g. Syarikat Logam Jaya" oninput="saveSettings()">
+      <label>Registration No.</label>
+      <input type="text" id="co-reg" placeholder="e.g. 002345678-W" oninput="saveSettings()">
+      <label>Address</label>
+      <textarea id="co-address" placeholder="No. 12, Jalan Industri 3, Kawasan Perindustrian Xxx, 12345 Kuala Lumpur." oninput="saveSettings()"></textarea>
+      <label>Phone</label>
+      <input type="text" id="co-phone" placeholder="03-1234 5678" oninput="saveSettings()">
+      <label>Email</label>
+      <input type="text" id="co-email" placeholder="info@company.com" oninput="saveSettings()">
+      <label>Bank Name & Account No.</label>
+      <input type="text" id="co-bank" placeholder="Maybank / 1234 5678 9012" oninput="saveSettings()">
+      <label>Terms / Notes on Invoice</label>
+      <textarea id="co-terms" placeholder="Payment due upon collection. Thank you for your business." oninput="saveSettings()"></textarea>
+
+      <div style="height:1px;background:var(--border);margin:14px 0;"></div>
+
+      <div style="font-family:var(--display);font-size:1rem;letter-spacing:2px;color:var(--accent);margin-bottom:10px;">⚙ SCRAP TYPES</div>
+      <div style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);margin-bottom:10px;">Manage the list shown to the worker. Changes sync instantly.</div>
+
+      <div id="scrap-type-list" style="margin-bottom:10px;"></div>
+
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="new-scrap-input" placeholder="e.g. Titanium"
+          style="flex:1;background:var(--surface);border:1.5px solid var(--border);color:var(--text);font-family:var(--sans);font-size:0.9rem;padding:9px 11px;border-radius:5px;outline:none;"
+          onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"
+          onkeydown="if(event.key==='Enter') addScrapType()">
+        <button class="btn btn-primary" style="width:auto;padding:9px 14px;white-space:nowrap;" onclick="addScrapType()">+ Add</button>
+      </div>
+
+      <div style="height:1px;background:var(--border);margin:14px 0;"></div>
+      <button class="btn btn-primary" style="margin-top:0;" onclick="toggleSettings()">✓ Save & Close</button>
+    </div>
+
+    <!-- Invoice Items with price inputs -->
+    <div class="sec-head" style="font-size:1rem;">Selected Items & Pricing</div>
+    <div id="inv-items-list">
+      <div class="inv-empty">Click "+ INVOICE" on an entry to add it here</div>
+    </div>
+
+    <!-- Live Totals -->
+    <div id="inv-totals-block" style="display:none;margin-bottom:14px;">
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px;">
+        <div class="inv-total-line"><span>Subtotal</span><span id="inv-subtotal">RM 0.00</span></div>
+        <div class="inv-total-line"><span>SST (0%)</span><span>RM 0.00</span></div>
+        <div class="inv-total-line grand"><span>TOTAL</span><span id="inv-grand">RM 0.00</span></div>
+      </div>
+    </div>
+
+    <!-- Bill To (auto-filled from entry, editable) -->
+    <div id="bill-to-block" style="display:none;">
+      <div class="sec-head" style="font-size:1rem;">Bill To</div>
+      <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:12px;margin-bottom:14px;">
+        <div style="margin-bottom:8px;">
+          <label style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Customer Name</label>
+          <input type="text" id="bill-name" placeholder="Customer name" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--sans);font-size:0.9rem;font-weight:600;padding:8px 10px;border-radius:5px;outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        </div>
+        <div style="margin-bottom:8px;">
+          <label style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">IC Number</label>
+          <input type="text" id="bill-ic" placeholder="e.g. 901231-14-5678" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:0.88rem;padding:8px 10px;border-radius:5px;outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        </div>
+        <div style="margin-bottom:8px;">
+          <label style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Vehicle No.</label>
+          <input type="text" id="bill-vehicle" placeholder="e.g. WQR 1234" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--display);font-size:1rem;letter-spacing:3px;padding:8px 10px;border-radius:5px;outline:none;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
+        </div>
+        <div>
+          <label style="font-family:var(--mono);font-size:0.65rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px;">Address</label>
+          <textarea id="bill-address" placeholder="Customer address" rows="2" style="width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);font-family:var(--sans);font-size:0.88rem;padding:8px 10px;border-radius:5px;outline:none;resize:vertical;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Invoice meta -->
+    <div class="inv-section">
+      <label>Invoice No.</label>
+      <input type="text" id="inv-no" placeholder="e.g. INV-2026-001">
+    </div>
+    <div class="inv-section">
+      <label>Payment Method</label>
+      <input type="text" id="inv-payment" placeholder="e.g. Cash / Bank Transfer">
+    </div>
+    <div class="inv-section">
+      <label>Additional Notes</label>
+      <textarea id="inv-notes" placeholder="Optional remarks..." style="min-height:50px;"></textarea>
+    </div>
+
+    <button class="btn btn-primary" onclick="openInvoice()" id="gen-inv-btn" disabled>🧾 GENERATE INVOICE</button>
+    <button class="btn btn-ghost" style="width:100%;margin-top:8px;" onclick="clearInvoice()">✕ Clear Selection</button>
+  </div>
+
+</div>
+
+<!-- Invoice Modal -->
+<div class="modal-overlay" id="inv-modal">
+  <div class="modal">
+    <div class="inv-print" id="inv-print-area"></div>
+    <div class="modal-actions">
+      <button class="btn-close-modal" onclick="closeInvoice()">✕ Close</button>
+      <button class="btn-print-act" onclick="printInvoice()">🖨 Print / Save PDF</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let bc;
+  try { bc = new BroadcastChannel('scraptrack'); } catch(e) { bc = null; }
+
+  let selectedIds = new Set();
+  let settings = JSON.parse(localStorage.getItem('st_settings') || '{}');
+
+  // ===== CLOCK =====
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('hclock').textContent = now.toLocaleTimeString('en-MY');
+    document.getElementById('hdate').textContent = now.toLocaleDateString('en-MY', {weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  }
+  setInterval(updateClock, 1000); updateClock();
+
+  // ===== SETTINGS =====
+  function loadSettings() {
+    ['co-name','co-reg','co-address','co-phone','co-email','co-bank','co-terms'].forEach(id => {
+      const key = id.replace('co-','');
+      if(settings[key]) document.getElementById(id).value = settings[key];
+    });
+  }
+  function saveSettings() {
+    ['co-name','co-reg','co-address','co-phone','co-email','co-bank','co-terms'].forEach(id => {
+      settings[id.replace('co-','')] = document.getElementById(id).value;
+    });
+    localStorage.setItem('st_settings', JSON.stringify(settings));
+  }
+  function toggleSettings() {
+    const p = document.getElementById('settings-panel');
+    const open = p.style.display !== 'none';
+    p.style.display = open ? 'none' : 'block';
+    document.getElementById('settings-arrow').textContent = open ? '▼' : '▲';
+    if(!open) renderScrapTypeList();
+  }
+
+  // ===== SCRAP TYPES =====
+  const DEFAULT_SCRAP_TYPES = [
+    'Copper (Tembaga)', 'Aluminium', 'Iron (Besi)', 'Steel (Keluli)',
+    'Brass (Loyang)', 'Stainless Steel', 'Lead (Plumbum)', 'Zinc',
+    'Paper / Cardboard', 'Plastic', 'E-Waste / Electronics',
+    'Car Battery', 'Mixed / Campur', 'Other / Lain-lain'
+  ];
+
+  function getScrapTypes() {
+    try {
+      const stored = localStorage.getItem('st_scrap_types');
+      return stored ? JSON.parse(stored) : DEFAULT_SCRAP_TYPES;
+    } catch(e) { return DEFAULT_SCRAP_TYPES; }
+  }
+
+  function saveScrapTypes(types) {
+    localStorage.setItem('st_scrap_types', JSON.stringify(types));
+    localStorage.setItem('st_scrap_types_updated', Date.now());
+    if(bc) bc.postMessage({ type: 'scrap_types_update' });
+  }
+
+  function renderScrapTypeList() {
+    const types = getScrapTypes();
+    const el = document.getElementById('scrap-type-list');
+    if(!types.length) {
+      el.innerHTML = '<div style="font-family:var(--mono);font-size:0.75rem;color:var(--muted);padding:8px 0;">No types yet. Add one below.</div>';
+      return;
+    }
+    el.innerHTML = types.map((t, i) => `
+      <div class="scrap-tag">
+        <span class="scrap-tag-name">${t}</span>
+        <button class="scrap-tag-del" onclick="deleteScrapType(${i})" title="Remove">✕</button>
+      </div>
+    `).join('');
+  }
+
+  function addScrapType() {
+    const input = document.getElementById('new-scrap-input');
+    const name = input.value.trim();
+    if(!name) return;
+    const types = getScrapTypes();
+    if(types.includes(name)) {
+      input.style.borderColor = 'var(--danger)';
+      setTimeout(() => input.style.borderColor = 'var(--border)', 1500);
+      return;
+    }
+    types.push(name);
+    saveScrapTypes(types);
+    input.value = '';
+    input.style.borderColor = 'var(--accent2)';
+    setTimeout(() => input.style.borderColor = 'var(--border)', 1000);
+    renderScrapTypeList();
+  }
+
+  function deleteScrapType(idx) {
+    const types = getScrapTypes();
+    types.splice(idx, 1);
+    saveScrapTypes(types);
+    renderScrapTypeList();
+  }
+
+  // ===== DATA =====
+  function getEntries() {
+    try { return JSON.parse(localStorage.getItem('st_entries') || '[]'); } catch(e) { return []; }
+  }
+  function saveEntries(arr) {
+    localStorage.setItem('st_entries', JSON.stringify(arr));
+    localStorage.setItem('st_lastupdate', Date.now());
+    if(bc) bc.postMessage({ type: 'update' });
+  }
+  function today() { return new Date().toISOString().split('T')[0]; }
+  function setToday() { document.getElementById('filter-date').value = today(); render(); }
+  function fmt(n) { return 'RM ' + parseFloat(n||0).toFixed(2); }
+
+  // ===== TABS =====
+  let currentTab = 'entries';
+  function switchTab(tab) {
+    currentTab = tab;
+    ['entries','cashin','expense','report'].forEach(t => {
+      document.getElementById('panel-' + t).style.display = t === tab ? 'block' : 'none';
+      document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+    });
+    if(tab === 'report')  renderReport();
+    if(tab === 'cashin')  renderCashLog();
+    if(tab === 'expense') renderExpenses();
+  }
+
+  // ===== EXPENSES =====
+  function getExpenses() { try { return JSON.parse(localStorage.getItem('st_expenses')||'[]'); } catch(e) { return []; } }
+  function saveExpenses(arr) { localStorage.setItem('st_expenses', JSON.stringify(arr)); }
+
+  function addExpense() {
+    const category = document.getElementById('exp-category').value;
+    const desc     = document.getElementById('exp-desc').value.trim();
+    const amount   = parseFloat(document.getElementById('exp-amount').value) || 0;
+    if(amount <= 0) {
+      document.getElementById('exp-amount').style.borderColor = 'var(--danger)';
+      setTimeout(() => document.getElementById('exp-amount').style.borderColor = 'var(--border)', 1500);
+      return;
+    }
+    const exps = getExpenses();
+    exps.unshift({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,4),
+      category, desc, amount,
+      date: document.getElementById('filter-date').value || today(),
+      time: new Date().toLocaleTimeString('en-MY',{hour:'2-digit',minute:'2-digit'})
+    });
+    saveExpenses(exps);
+    document.getElementById('exp-amount').value = '';
+    document.getElementById('exp-desc').value = '';
+    renderExpenses();
+    render();
+  }
+
+  function deleteExpense(id) {
+    if(!confirm('Delete this expense?')) return;
+    saveExpenses(getExpenses().filter(e => e.id !== id));
+    renderExpenses();
+    render();
+  }
+
+  function renderExpenses() {
+    const date = document.getElementById('filter-date').value || today();
+    const exps = getExpenses().filter(e => e.date === date);
+    const el   = document.getElementById('exp-list');
+    const totalEl = document.getElementById('exp-total');
+    const total = exps.reduce((s,e) => s + e.amount, 0);
+    if(totalEl) totalEl.textContent = 'RM ' + total.toFixed(2);
+    if(!exps.length) {
+      el.innerHTML = '<div class="empty-state" style="padding:28px;"><div class="ei">💸</div>No expenses for this date</div>';
+      return;
+    }
+    el.innerHTML = exps.map(e => `
+      <div style="display:grid;grid-template-columns:90px 1fr 1fr 100px 48px;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center;gap:8px;font-family:var(--mono);font-size:0.8rem;transition:background 0.15s;" onmouseover="this.style.background='rgba(240,165,0,0.04)'" onmouseout="this.style.background=''">
+        <span style="color:var(--muted);">${e.date}</span>
+        <span style="color:var(--text);font-weight:600;">${e.category}</span>
+        <span style="color:var(--muted);">${e.desc||'—'}</span>
+        <span style="color:var(--danger);font-weight:700;text-align:right;">RM ${e.amount.toFixed(2)}</span>
+        <div style="text-align:center;"><button onclick="deleteExpense('${e.id}')" style="background:rgba(240,80,80,0.15);border:1px solid rgba(240,80,80,0.25);color:var(--danger);border-radius:5px;padding:4px 8px;cursor:pointer;font-size:0.8rem;transition:all 0.15s;" onmouseover="this.style.background='var(--danger)';this.style.color='#fff'" onmouseout="this.style.background='rgba(240,80,80,0.15)';this.style.color='var(--danger)'">✕</button></div>
+      </div>`).join('');
+  }
+
+  // ===== CASH LOG =====
+  function getCashLog() { try { return JSON.parse(localStorage.getItem('st_cashlog')||'[]'); } catch(e) { return []; } }
+  function saveCashLog(arr) {
+    localStorage.setItem('st_cashlog', JSON.stringify(arr));
+  }
+
+  function logCashIn() {
+    const amount = parseFloat(document.getElementById('ci-amount').value) || 0;
+    const note   = document.getElementById('ci-note').value.trim();
+    if(amount <= 0) {
+      document.getElementById('ci-amount').style.borderColor = 'var(--danger)';
+      setTimeout(() => document.getElementById('ci-amount').style.borderColor = 'var(--border)', 1500);
+      return;
+    }
+    const log = getCashLog();
+    log.unshift({
+      id: Date.now() + '-' + Math.random().toString(36).slice(2,4),
+      amount, note,
+      date: today(),
+      time: new Date().toLocaleTimeString('en-MY',{hour:'2-digit',minute:'2-digit'})
+    });
+    saveCashLog(log);
+    document.getElementById('ci-amount').value = '';
+    document.getElementById('ci-note').value = '';
+    renderCashLog();
+    render(); // refresh stats
+  }
+
+  function deleteCashLog(id) {
+    if(!confirm('Delete this cash entry?')) return;
+    saveCashLog(getCashLog().filter(c => c.id !== id));
+    renderCashLog();
+    render();
+  }
+
+  function renderCashLog() {
+    const date = document.getElementById('filter-date').value || today();
+    const logs = getCashLog().filter(c => c.date === date);
+    const el = document.getElementById('cash-log-list');
+    if(!logs.length) { el.innerHTML = '<div class="empty-state"><div class="ei">💰</div>No cash logged for this date</div>'; return; }
+    el.innerHTML = logs.map(c => `
+      <div class="cash-item">
+        <div class="cash-item-left">
+          <div class="cash-item-amt">${fmt(c.amount)}</div>
+          <div class="cash-item-meta">${c.time}${c.note ? ' · ' + c.note : ''}</div>
+        </div>
+        <button class="cash-item-del" onclick="deleteCashLog('${c.id}')">✕</button>
+      </div>`).join('');
+  }
+
+  // ===== REPORT =====
+  function renderReport() {
+    const date = document.getElementById('filter-date').value || today();
+    const entries = getEntries().filter(e => e.date === date);
+    const logs    = getCashLog().filter(c => c.date === date);
+    const exps    = getExpenses().filter(e => e.date === date);
+    const el      = document.getElementById('report-body');
+
+    const dateLabel = new Date(date + 'T00:00:00').toLocaleDateString('en-MY',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+
+    // Cash summary
+    const totalCashIn    = logs.reduce((s,c) => s + c.amount, 0);
+    const cashInCount    = logs.length;
+    const totalExpenses  = exps.reduce((s,e) => s + e.amount, 0);
+
+    // Invoice summary — use saved invoicedAmount
+    const invoicedEntries = entries.filter(e => e.status === 'invoiced');
+    let invoicedTotal = 0;
+    invoicedEntries.forEach(e => { invoicedTotal += e.invoicedAmount || 0; });
+
+    // Kg by scrap type
+    const kgByType = {};
+    entries.forEach(e => {
+      (e.items||[]).forEach(item => {
+        kgByType[item.type] = (kgByType[item.type]||0) + item.kg;
+      });
+    });
+    const kgEntries = Object.entries(kgByType).sort((a,b) => b[1]-a[1]);
+    const maxKg = kgEntries.length ? kgEntries[0][1] : 1;
+    const totalKg = Object.values(kgByType).reduce((s,v)=>s+v,0);
+
+    const balance = totalCashIn - invoicedTotal - totalExpenses;
+
+    el.innerHTML = `
+      <div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);letter-spacing:1px;margin-bottom:14px;text-transform:uppercase;">${dateLabel}</div>
+
+      <!-- Cash Summary -->
+      <div class="rpt-section">
+        <div class="rpt-title">💰 CASH PUMPED IN</div>
+        <div class="rpt-row"><span class="rpt-key">No. of Times Pumped</span><span class="rpt-val blue">${cashInCount}×</span></div>
+        <div class="rpt-row"><span class="rpt-key">Total Cash In</span><span class="rpt-val green">${fmt(totalCashIn)}</span></div>
+        ${logs.map(c=>`<div class="rpt-row" style="padding:4px 0;font-size:0.75rem;"><span class="rpt-key" style="color:var(--muted);">${c.time}${c.note?' · '+c.note:''}</span><span class="rpt-val" style="color:var(--text);">${fmt(c.amount)}</span></div>`).join('')}
+      </div>
+
+      <!-- Invoice / Money Out -->
+      <div class="rpt-section">
+        <div class="rpt-title">🧾 INVOICES GENERATED</div>
+        <div class="rpt-row"><span class="rpt-key">Invoices Issued</span><span class="rpt-val yellow">${invoicedEntries.length}</span></div>
+        <div class="rpt-row"><span class="rpt-key">Total Invoiced Amount</span><span class="rpt-val yellow">${fmt(invoicedTotal)}</span></div>
+        <div class="rpt-row"><span class="rpt-key">Pending (not invoiced)</span><span class="rpt-val">${entries.filter(e=>e.status==='pending').length} entries</span></div>
+      </div>
+
+      <!-- Expenses -->
+      <div class="rpt-section">
+        <div class="rpt-title">💸 EXPENSES</div>
+        <div class="rpt-row"><span class="rpt-key">Total Expenses</span><span class="rpt-val red">${fmt(totalExpenses)}</span></div>
+        ${exps.length === 0
+          ? '<div style="color:var(--muted);font-family:var(--mono);font-size:0.78rem;padding:6px 0;">No expenses recorded</div>'
+          : exps.map(e => `
+            <div class="rpt-row" style="font-size:0.78rem;">
+              <span class="rpt-key" style="display:flex;flex-direction:column;gap:1px;">
+                <span style="color:var(--text);font-weight:600;">${e.category}</span>
+                ${e.desc ? `<span style="color:var(--muted);font-size:0.72rem;">${e.desc}</span>` : ''}
+              </span>
+              <span class="rpt-val" style="color:var(--danger);">${fmt(e.amount)}</span>
+            </div>`).join('')
+        }
+      </div>
+
+      <!-- Balance -->
+      <div class="rpt-section" style="border-color:${balance>=0?'var(--accent2)':'var(--danger)'};">
+        <div class="rpt-title" style="color:${balance>=0?'var(--accent2)':'var(--danger)'};">${balance>=0?'✅':'⚠️'} CASH BALANCE</div>
+        <div class="rpt-row"><span class="rpt-key">Cash In</span><span class="rpt-val green">${fmt(totalCashIn)}</span></div>
+        <div class="rpt-row"><span class="rpt-key">Invoiced (Money Out)</span><span class="rpt-val red">- ${fmt(invoicedTotal)}</span></div>
+        <div class="rpt-row"><span class="rpt-key">Expenses</span><span class="rpt-val red">- ${fmt(totalExpenses)}</span></div>
+        <div class="rpt-row" style="margin-top:4px;"><span class="rpt-key" style="color:var(--text);font-weight:700;">Remaining Cash</span><span class="rpt-val" style="font-size:1.1rem;color:${balance>=0?'var(--accent2)':'var(--danger)'};">${fmt(Math.abs(balance))} ${balance<0?'(SHORT)':''}</span></div>
+      </div>
+
+      <!-- KG Summary -->
+      <div class="rpt-section">
+        <div class="rpt-title">⚖ KG BOUGHT BY TYPE</div>
+        <div class="rpt-row" style="margin-bottom:10px;"><span class="rpt-key">Total Entries</span><span class="rpt-val">${entries.length}</span></div>
+        <div class="rpt-row" style="margin-bottom:10px;"><span class="rpt-key">Total KG Received</span><span class="rpt-val yellow">${totalKg.toFixed(2)} kg</span></div>
+        ${kgEntries.length === 0
+          ? '<div style="color:var(--muted);font-family:var(--mono);font-size:0.8rem;padding:8px 0;">No entries yet</div>'
+          : kgEntries.map(([type, kg]) => `
+            <div class="rpt-bar-row">
+              <div class="rpt-bar-name">${type}</div>
+              <div class="rpt-bar-track"><div class="rpt-bar-fill" style="width:${(kg/maxKg*100).toFixed(1)}%"></div></div>
+              <div class="rpt-bar-kg">${kg.toFixed(2)} kg</div>
+            </div>`).join('')
+        }
+      </div>
+
+      <div style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);text-align:center;padding:8px;">
+        Generated: ${new Date().toLocaleString('en-MY')}
+        <button onclick="printReport()" style="margin-left:12px;background:var(--card);border:1px solid var(--border);color:var(--text);padding:4px 12px;border-radius:4px;font-family:var(--mono);font-size:0.68rem;cursor:pointer;">🖨 Print</button>
+      </div>`;
+  }
+
+  // ===== RENDER =====
+  function render() {
+    const date = document.getElementById('filter-date').value || today();
+    const all = getEntries();
+    const entries = all.filter(e => e.date === date);
+
+    // Stats
+    const totalKg = entries.reduce((s,e)=>s+(e.totalKg||(e.items?e.items.reduce((a,i)=>a+i.kg,0):(e.kg||0))),0);
+    const invoicedEntries = entries.filter(e=>e.status==='invoiced');
+    const invoicedCount = invoicedEntries.length;
+
+    // Cash log for the day
+    const logs = getCashLog().filter(c => c.date === date);
+    const totalCashIn = logs.reduce((s,c)=>s+c.amount,0);
+
+    // Invoiced total — use saved invoicedAmount (set at invoice generation time)
+    let invoicedTotal = 0;
+    invoicedEntries.forEach(e => {
+      invoicedTotal += e.invoicedAmount || 0;
+    });
+    // Expenses
+    const exps = getExpenses().filter(e => e.date === date);
+    const totalExpenses = exps.reduce((s,e) => s + e.amount, 0);
+    const balance = totalCashIn - invoicedTotal - totalExpenses;
+
+    document.getElementById('s-kg').textContent = totalKg.toFixed(1) + ' kg';
+    document.getElementById('s-entries-sub').textContent = entries.length + ' entries';
+    document.getElementById('s-cashin').textContent = 'RM ' + totalCashIn.toFixed(0);
+    document.getElementById('s-cashin-sub').textContent = logs.length + '× pumped in';
+    document.getElementById('s-invoiced-amt').textContent = 'RM ' + invoicedTotal.toFixed(0);
+    document.getElementById('s-invoiced-sub').textContent = invoicedCount + ' invoices';
+    document.getElementById('s-expenses').textContent = 'RM ' + totalExpenses.toFixed(0);
+    document.getElementById('s-expenses-sub').textContent = exps.length + ' items';
+    document.getElementById('s-balance').textContent = 'RM ' + Math.abs(balance).toFixed(0);
+    document.getElementById('s-balance').style.color = balance >= 0 ? 'var(--blue)' : 'var(--danger)';
+    document.getElementById('s-balance-sub').textContent = balance >= 0 ? 'remaining' : 'short';
+
+    const pending = entries.filter(e=>e.status==='pending').length;
+    document.getElementById('pending-count').textContent = pending > 0 ? `(${pending} pending)` : '';
+
+    // Last update
+    const lu = localStorage.getItem('st_lastupdate');
+    if(lu) {
+      const d = new Date(parseInt(lu));
+      document.getElementById('last-update').textContent = 'Last sync: ' + d.toLocaleTimeString('en-MY');
+    }
+
+    // List
+    const el = document.getElementById('entries-list');
+    if(!entries.length) {
+      el.innerHTML = '<div class="empty-state"><div class="ei">⚖️</div>No entries for this date. Worker has not submitted any yet.</div>';
+      return;
+    }
+
+    el.innerHTML = entries.map(e => {
+      const sel = selectedIds.has(e.id);
+      // Support both old format (single scrapType) and new format (items array)
+      const hasItems = e.items && e.items.length > 0;
+      const totalKg = e.totalKg || (hasItems ? e.items.reduce((s,i)=>s+i.kg,0) : (e.kg||0));
+      const itemTags = hasItems
+        ? e.items.map(i=>`<span style="display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-family:var(--mono);font-size:0.72rem;margin:2px 3px 2px 0;">${i.type} · ${i.kg}kg</span>`).join('')
+        : `<span style="display:inline-block;background:var(--card2);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-family:var(--mono);font-size:0.72rem;">${e.scrapType||'—'} · ${e.kg||0}kg</span>`;
+      return `
+      <div class="entry-card ${e.status==='invoiced'?'invoiced':''}" id="ec-${e.id}">
+        <div class="entry-info" style="min-width:0;">
+          <div class="entry-customer">
+            ${e.customer}
+            ${e.vehicle ? `<span style="font-family:var(--display);font-size:0.95rem;letter-spacing:2px;color:var(--blue);margin-left:8px;">${e.vehicle}</span>` : ''}
+            <span class="badge ${e.status==='invoiced'?'badge-invoiced':'badge-pending'}" style="margin-left:6px;">${e.status==='invoiced'?'✓ INVOICED':'PENDING'}</span>
+          </div>
+          <div style="margin:6px 0 2px;flex-wrap:wrap;display:flex;">${itemTags}</div>
+          <div class="entry-details">${e.time}${e.notes?' · '+e.notes:''}${e.invoiceNo?' · <span style="color:var(--accent);">'+e.invoiceNo+'</span>':''}${e.invoicedAmount?' · <span style="color:var(--accent2);">RM '+e.invoicedAmount.toFixed(2)+'</span>':''}</div>
+        </div>
+        <div class="entry-kg">${totalKg.toFixed ? totalKg.toFixed(2) : totalKg} kg</div>
+        ${(() => {
+          if(e.invoicedAmount) return `<div style="font-family:var(--display);font-size:1.3rem;color:var(--accent2);white-space:nowrap;margin:0 6px;">RM ${e.invoicedAmount.toFixed(2)}</div>`;
+          // calculate from worker item prices if available
+          const estTotal = (e.items||[]).reduce((s,i)=>s+((i.pricePerKg||0)*i.kg),0);
+          if(estTotal > 0) return `<div style="font-family:var(--display);font-size:1.2rem;color:var(--muted);white-space:nowrap;margin:0 6px;" title="Estimated from worker prices">~RM ${estTotal.toFixed(2)}</div>`;
+          return '';
+        })()}
+        <div class="entry-actions">
+          ${e.status !== 'invoiced' ? `<button class="btn btn-invoice" onclick="toggleSelect('${e.id}')" style="${sel?'background:#f5b840;':''}">${sel?'✓ SELECTED':'+ INVOICE'}</button>` : `<button class="btn" style="background:rgba(91,156,240,0.15);color:var(--blue);border:1px solid rgba(91,156,240,0.25);" onclick="viewInvoice('${e.id}')">👁 View</button>`}
+          <button class="btn btn-del" onclick="deleteEntry('${e.id}')">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    updateInvoiceSidebar();
+    if(currentTab === 'cashin')  renderCashLog();
+    if(currentTab === 'expense') renderExpenses();
+    if(currentTab === 'report')  renderReport();
+  }
+
+  function toggleSelect(id) {
+    if(selectedIds.has(id)) selectedIds.delete(id);
+    else selectedIds.add(id);
+    render();
+  }
+
+  function deleteEntry(id) {
+    if(!confirm('Delete this entry?')) return;
+    const entries = getEntries().filter(e => e.id !== id);
+    saveEntries(entries); selectedIds.delete(id); render();
+  }
+
+  // lineItemPrices stores prices keyed by "entryId|itemIndex" (or "entryId|0" for single-type)
+  let lineItemPrices = {};
+
+  function updateInvoiceSidebar() {
+    const entries = getEntries();
+    const selected = entries.filter(e => selectedIds.has(e.id));
+    const el = document.getElementById('inv-items-list');
+    const totBlock = document.getElementById('inv-totals-block');
+    const btn = document.getElementById('gen-inv-btn');
+
+    if(!selected.length) {
+      el.innerHTML = '<div class="inv-empty" style="color:var(--muted);text-align:center;padding:16px;font-family:var(--mono);font-size:0.8rem;">Click "+ INVOICE" on an entry to add it here</div>';
+      totBlock.style.display = 'none';
+      btn.disabled = true;
+      return;
+    }
+
+    // Pre-fill prices from worker entry if boss hasn't typed one yet
+    selected.forEach(e => {
+      const hasItems = e.items && e.items.length > 0;
+      if(hasItems) {
+        e.items.forEach((item, idx) => {
+          const key = e.id + '|' + idx;
+          if(!lineItemPrices[key] && item.pricePerKg) lineItemPrices[key] = String(item.pricePerKg);
+        });
+      }
+    });
+
+    let html = '';
+    selected.forEach(e => {
+      const hasItems = e.items && e.items.length > 0;
+      const customerLabel = e.customer + (e.vehicle ? ' · ' + e.vehicle : '');
+
+      if(hasItems) {
+        e.items.forEach((item, idx) => {
+          const key = e.id + '|' + idx;
+          const savedPrice = lineItemPrices[key] || '';
+          const lineTotal = savedPrice ? (item.kg * parseFloat(savedPrice)) : 0;
+          html += `
+          <div class="price-item">
+            <div class="price-item-header">
+              <div class="price-item-name">${item.type}</div>
+            </div>
+            <div class="price-item-customer">${customerLabel}</div>
+            <div class="price-item-row">
+              <div class="price-item-kg">⚖ ${item.kg} kg</div>
+              <div class="price-input-wrap">
+                <span>RM</span>
+                <input class="price-input" type="number" min="0" step="0.01"
+                  placeholder="0.00" value="${savedPrice}"
+                  oninput="setPriceAndRefresh('${key}', this.value)"
+                  title="Price per kg for ${item.type}${item.pricePerKg?' (worker set: RM'+item.pricePerKg+')':''}">
+              </div>
+              <div class="price-item-total ${lineTotal?'':'zero'}" id="lt-${key}">
+                ${lineTotal ? 'RM '+lineTotal.toFixed(2) : '—'}
+              </div>
+            </div>
+          </div>`;
+        });
+      } else {
+        const key = e.id + '|0';
+        const savedPrice = lineItemPrices[key] || '';
+        const kg = e.kg || 0;
+        const lineTotal = savedPrice ? (kg * parseFloat(savedPrice)) : (e.total || 0);
+        html += `
+        <div class="price-item">
+          <div class="price-item-header">
+            <div class="price-item-name">${e.scrapType || 'Scrap'}</div>
+          </div>
+          <div class="price-item-customer">${customerLabel}</div>
+          <div class="price-item-row">
+            <div class="price-item-kg">⚖ ${kg} kg</div>
+            <div class="price-input-wrap">
+              <span>RM</span>
+              <input class="price-input" type="number" min="0" step="0.01"
+                placeholder="0.00" value="${savedPrice}"
+                oninput="setPriceAndRefresh('${key}', this.value)"
+                title="Price per kg">
+            </div>
+            <div class="price-item-total ${lineTotal?'':'zero'}" id="lt-${key}">
+              ${lineTotal ? 'RM '+lineTotal.toFixed(2) : '—'}
+            </div>
+          </div>
+        </div>`;
+      }
+    });
+
+    el.innerHTML = html;
+    recalcTotals(selected);
+    totBlock.style.display = 'block';
+    btn.disabled = false;
+
+    // Show Bill To block, pre-fill name & vehicle from entry (boss fills IC & address manually)
+    const first = selected[0];
+    const billBlock = document.getElementById('bill-to-block');
+    billBlock.style.display = 'block';
+    const billName    = document.getElementById('bill-name');
+    const billVehicle = document.getElementById('bill-vehicle');
+    if(!billName.value)    billName.value    = first.customer || '';
+    if(!billVehicle.value) billVehicle.value = first.vehicle  || '';
+  }
+
+  function setPriceAndRefresh(key, val) {
+    lineItemPrices[key] = val;
+    // Update just the line total without full re-render (to keep focus on input)
+    const entries = getEntries();
+    const selected = entries.filter(e => selectedIds.has(e.id));
+    const [entryId, idxStr] = key.split('|');
+    const idx = parseInt(idxStr);
+    const entry = selected.find(e => e.id === entryId);
+    if(entry) {
+      const hasItems = entry.items && entry.items.length > 0;
+      const kg = hasItems ? (entry.items[idx] ? entry.items[idx].kg : 0) : (entry.kg || 0);
+      const price = parseFloat(val) || 0;
+      const lineTotal = price ? kg * price : 0;
+      const ltEl = document.getElementById('lt-' + key);
+      if(ltEl) {
+        ltEl.textContent = lineTotal ? 'RM ' + lineTotal.toFixed(2) : '—';
+        ltEl.className = 'price-item-total' + (lineTotal ? '' : ' zero');
+      }
+    }
+    recalcTotals(selected);
+  }
+
+  function recalcTotals(selected) {
+    let subtotal = 0;
+    selected.forEach(e => {
+      const hasItems = e.items && e.items.length > 0;
+      if(hasItems) {
+        e.items.forEach((item, idx) => {
+          const key = e.id + '|' + idx;
+          const price = parseFloat(lineItemPrices[key]) || 0;
+          subtotal += price ? item.kg * price : 0;
+        });
+      } else {
+        const key = e.id + '|0';
+        const price = parseFloat(lineItemPrices[key]) || 0;
+        const kg = e.kg || 0;
+        subtotal += price ? kg * price : (e.total || 0);
+      }
+    });
+    document.getElementById('inv-subtotal').textContent = 'RM ' + subtotal.toFixed(2);
+    document.getElementById('inv-grand').textContent = 'RM ' + subtotal.toFixed(2);
+  }
+
+  function clearInvoice() {
+    selectedIds.clear();
+    lineItemPrices = {};
+    ['bill-name','bill-ic','bill-vehicle','bill-address'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+    document.getElementById('bill-to-block').style.display = 'none';
+    render();
+  }
+
+  // ===== INVOICE =====
+  function openInvoice() {
+    const entries = getEntries();
+    const selected = entries.filter(e => selectedIds.has(e.id));
+    if(!selected.length) return;
+
+    const s = settings;
+    const invNo = document.getElementById('inv-no').value || autoInvNo();
+    const payment = document.getElementById('inv-payment').value || 'Cash';
+    const notes = document.getElementById('inv-notes').value;
+    const dateStr = new Date().toLocaleDateString('en-MY',{day:'2-digit',month:'long',year:'numeric'});
+
+    // Build rows — one row per scrap type per entry
+    let rowNum = 0;
+    let grandTotal = 0;
+    let rows = '';
+    let allCustomers = [];
+
+    selected.forEach(e => {
+      allCustomers.push(e.customer + (e.vehicle ? ' ['+e.vehicle+']' : ''));
+      const hasItems = e.items && e.items.length > 0;
+      if(hasItems) {
+        e.items.forEach((item, idx) => {
+          rowNum++;
+          const key = e.id + '|' + idx;
+          const price = parseFloat(lineItemPrices[key]) || 0;
+          const lineTotal = price ? item.kg * price : 0;
+          grandTotal += lineTotal;
+          rows += `<tr>
+            <td>${rowNum}</td>
+            <td>${item.type}</td>
+            <td style="text-align:right;">${item.kg.toFixed(2)}</td>
+            <td style="text-align:right;">${price ? 'RM '+price.toFixed(2) : '<span style="color:#aaa;">—</span>'}</td>
+            <td style="text-align:right;font-weight:600;">${lineTotal ? 'RM '+lineTotal.toFixed(2) : '<span style="color:#aaa;">—</span>'}</td>
+          </tr>`;
+        });
+      } else {
+        rowNum++;
+        const key = e.id + '|0';
+        const price = parseFloat(lineItemPrices[key]) || 0;
+        const kg = e.kg || 0;
+        const lineTotal = price ? kg * price : (e.total || 0);
+        grandTotal += lineTotal;
+        rows += `<tr>
+          <td>${rowNum}</td>
+          <td>${e.scrapType||'—'}</td>
+          <td style="text-align:right;">${kg.toFixed(2)}</td>
+          <td style="text-align:right;">${price ? 'RM '+price.toFixed(2) : '<span style="color:#aaa;">—</span>'}</td>
+          <td style="text-align:right;font-weight:600;">${lineTotal ? 'RM '+lineTotal.toFixed(2) : '<span style="color:#aaa;">—</span>'}</td>
+        </tr>`;
+      }
+    });
+
+    const billName    = document.getElementById('bill-name').value.trim()    || selected[0].customer || '—';
+    const billIc      = document.getElementById('bill-ic').value.trim();
+    const billVehicle = document.getElementById('bill-vehicle').value.trim();
+    const billAddr    = document.getElementById('bill-address').value.trim();
+
+    const billToLines = [
+      `<strong style="font-size:1rem;">${billName}</strong>`,
+      billIc      ? `IC: ${billIc}` : '',
+      billVehicle ? `Vehicle: <strong style="letter-spacing:2px;">${billVehicle}</strong>` : '',
+      billAddr    ? billAddr.replace(/\n/g,'<br>') : '',
+    ].filter(Boolean).join('<br>');
+
+    document.getElementById('inv-print-area').innerHTML = `
+      <div class="inv-print-header">
+        <div>
+          <div class="inv-company-name">${s.name || 'YOUR COMPANY NAME'}</div>
+          <div class="inv-company-details">
+            ${s.reg ? 'Reg: ' + s.reg + '<br>' : ''}
+            ${s.address ? s.address.replace(/\n/g,'<br>') : 'Company Address Here'}<br>
+            ${s.phone ? 'Tel: ' + s.phone : ''}${s.phone && s.email ? ' | ' : ''}${s.email ? 'Email: ' + s.email : ''}
+          </div>
+        </div>
+        <div class="inv-number-block">
+          <div style="font-size:0.75rem;letter-spacing:2px;color:#888;text-transform:uppercase;margin-bottom:4px;">Invoice</div>
+          <div class="inv-num">${invNo}</div>
+          <div class="inv-date">Date: ${dateStr}</div>
+          ${payment ? `<div class="inv-date">Payment: ${payment}</div>` : ''}
+        </div>
+      </div>
+
+      <div style="margin-bottom:28px;padding:16px;background:#f9fafb;border-radius:6px;border:1px solid #e5e7eb;">
+        <div style="font-size:0.7rem;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:8px;">Bill To</div>
+        <p style="font-size:0.92rem;line-height:1.7;color:#111;">${billToLines}</p>
+      </div>
+
+      <table class="inv-table">
+        <thead>
+          <tr>
+            <th style="width:32px;">#</th>
+            <th>Scrap Type</th>
+            <th style="text-align:right;">Weight (kg)</th>
+            <th style="text-align:right;">Price/kg</th>
+            <th style="text-align:right;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+
+      <div class="inv-totals">
+        <div class="inv-total-row"><span>Subtotal</span><span>${grandTotal ? 'RM '+grandTotal.toFixed(2) : '—'}</span></div>
+        <div class="inv-total-row"><span>SST (0%)</span><span>RM 0.00</span></div>
+        ${grandTotal > 0
+          ? `<div class="inv-total-row grand-total"><span>TOTAL DUE</span><span>RM ${grandTotal.toFixed(2)}</span></div>`
+          : `<div class="inv-total-row grand-total"><span>TOTAL DUE</span><span style="color:#999;">To be determined</span></div>`}
+      </div>
+
+      ${notes || s.terms ? `
+      <div class="inv-footer">
+        ${notes ? '<strong>Notes:</strong> ' + notes + '<br>' : ''}
+        ${s.terms ? s.terms : ''}
+      </div>` : ''}
+
+      <div style="margin-top:50px;display:grid;grid-template-columns:1fr 1fr;gap:40px;">
+        <div>
+          <div style="border-top:1px solid #111;padding-top:8px;font-size:0.75rem;color:#555;text-align:center;">Authorised Signature</div>
+        </div>
+        <div>
+          <div style="border-top:1px solid #111;padding-top:8px;font-size:0.75rem;color:#555;text-align:center;">Received By & Date</div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('inv-modal').classList.add('open');
+
+    // Mark as invoiced — save the actual grandTotal and full invoice HTML snapshot
+    const all = getEntries();
+    all.forEach(e => {
+      if(selectedIds.has(e.id)) {
+        e.status = 'invoiced';
+        e.invoiceNo = invNo;
+        e.invoicedAmount = grandTotal;
+        e.invoiceSnapshot = document.getElementById('inv-print-area').innerHTML;
+      }
+    });
+    saveEntries(all);
+    render();
+  }
+
+  function viewInvoice(id) {
+    const entry = getEntries().find(e => e.id === id);
+    if(!entry || !entry.invoiceSnapshot) { alert('Invoice snapshot not available for this entry.'); return; }
+    document.getElementById('inv-print-area').innerHTML = entry.invoiceSnapshot;
+    document.getElementById('inv-modal').classList.add('open');
+  }
+
+  function autoInvNo() {
+    const d = new Date();
+    const count = getEntries().filter(e=>e.status==='invoiced').length + 1;
+    return `INV-${d.getFullYear()}-${String(count).padStart(3,'0')}`;
+  }
+
+  function closeInvoice() { document.getElementById('inv-modal').classList.remove('open'); }
+  function printInvoice() {
+    document.body.classList.add('printing-invoice');
+    window.print();
+    document.body.classList.remove('printing-invoice');
+  }
+  function printReport() {
+    document.body.classList.add('printing-report');
+    window.print();
+    document.body.classList.remove('printing-report');
+  }
+
+  // ===== SYNC =====
+  window.addEventListener('storage', (e) => {
+    if(e.key === 'st_entries' || e.key === 'st_lastupdate') { render(); flashSync(); }
+  });
+  if(bc) bc.onmessage = () => { render(); flashSync(); };
+
+  function flashSync() {
+    const dot = document.querySelector('.live-dot');
+    dot.style.background = 'var(--accent)';
+    setTimeout(() => dot.style.background = 'var(--accent2)', 800);
+  }
+
+  // ===== INIT =====
+  loadSettings();
+  setToday();
+  document.getElementById('filter-date').value = today();
+  document.getElementById('inv-no').value = autoInvNo();
+  render();
+  setInterval(render, 4000); // poll every 4s as fallback
+</script>
+</body>
+</html>
